@@ -25,7 +25,7 @@ st.markdown(
         gap: 10px;
         padding: 8px 4px 18px 4px;
         border-bottom: 1px solid #21262d;
-        margin-bottom: 20px;
+        margin-bottom: 18px;
     }
     .brand-title {
         font-size: 1.25rem;
@@ -49,7 +49,7 @@ st.markdown(
         letter-spacing: 1px;
         color: #8b949e;
         font-weight: 700;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         padding-left: 2px;
     }
 
@@ -65,7 +65,7 @@ st.markdown(
         background: #161b22 !important;
         border: 1px solid #30363d !important;
         border-radius: 10px !important;
-        padding: 12px 14px !important;
+        padding: 11px 14px !important;
         margin-bottom: 8px !important;
         cursor: pointer !important;
         transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
@@ -105,7 +105,7 @@ st.markdown(
 
     /* Pätička v sidebar */
     .sidebar-footer {
-        margin-top: 35px;
+        margin-top: 22px;
         padding: 12px;
         border-radius: 8px;
         background: rgba(33, 38, 45, 0.6);
@@ -119,12 +119,43 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-menu_options = [
+intro_options = [
     "1. LPN problém",
-    "2. BKW algoritmus",
-    "3. BKW* algoritmus",
-    "4. Compare algorithms"
 ]
+
+algo_options = [
+    "1. BKW algoritmus",
+    "2. BKW* algoritmus",
+]
+
+cmp_options = [
+    "1. BKW vs. BKW*",
+]
+
+if "active_page" not in st.session_state:
+    st.session_state.active_page = intro_options[0]
+
+
+def _on_intro_change():
+    if st.session_state.nav_intro is not None:
+        st.session_state.active_page = st.session_state.nav_intro
+        st.session_state.nav_algo = None
+        st.session_state.nav_cmp = None
+
+
+def _on_algo_change():
+    if st.session_state.nav_algo is not None:
+        st.session_state.active_page = st.session_state.nav_algo
+        st.session_state.nav_intro = None
+        st.session_state.nav_cmp = None
+
+
+def _on_cmp_change():
+    if st.session_state.nav_cmp is not None:
+        st.session_state.active_page = st.session_state.nav_cmp
+        st.session_state.nav_intro = None
+        st.session_state.nav_algo = None
+
 
 with st.sidebar:
     st.markdown(
@@ -135,15 +166,44 @@ with st.sidebar:
                 <div class="brand-tag">v3.0 • Dávid Huszárik</div>
             </div>
         </div>
-        <div class="menu-label">Navigácia modulov</div>
+        <div class="menu-label">Základy</div>
         """,
         unsafe_allow_html=True,
     )
 
-    selected_index = st.radio(
-        label="Vyberte modul:",
-        options=range(len(menu_options)),
-        format_func=lambda i: menu_options[i],
+    st.radio(
+        label="Základy:",
+        options=intro_options,
+        key="nav_intro",
+        on_change=_on_intro_change,
+        label_visibility="collapsed",
+    )
+
+    st.markdown(
+        '<div class="menu-label" style="margin-top: 14px;">Algoritmy</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.radio(
+        label="Algoritmy:",
+        options=algo_options,
+        index=None,
+        key="nav_algo",
+        on_change=_on_algo_change,
+        label_visibility="collapsed",
+    )
+
+    st.markdown(
+        '<div class="menu-label" style="margin-top: 14px;">Porovnávanie</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.radio(
+        label="Porovnávanie:",
+        options=cmp_options,
+        index=None,
+        key="nav_cmp",
+        on_change=_on_cmp_change,
         label_visibility="collapsed",
     )
 
@@ -159,11 +219,13 @@ with st.sidebar:
 
 st.title("learnBKW: Ako BKW krok za krokom poráža šum v LPN")
 
-if selected_index == 0:
+active = st.session_state.active_page
+
+if active == intro_options[0]:
     lpn_intro.render()
-elif selected_index == 1:
+elif active == algo_options[0]:
     bkw_simulation.render()
-elif selected_index == 2:
+elif active == algo_options[1]:
     bkw2_simulation.render()
-elif selected_index == 3:
+elif active == cmp_options[0]:
     comparer.render()
