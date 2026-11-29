@@ -18,12 +18,9 @@ def compute_bkw_theory(k: int, a: int, b: int, tau: float, theta: float = 0.05):
     else:
         n_min_votes = float("inf")
 
-    # Teoretický počet vzoriek z orákula na 1 beh (BKW Lemma 4):
     m_single_run = a * (2 ** b)
-    # Pravdepodobnosť nájdenia e_1 v jednom behu s veľkosťou M = a * 2^b:
     p_find_e1 = 1.0 - 1.0 / np.e  # cca 63.2 %
 
-    # Celkový teoretický počet vzoriek z orákula na zistenie 1 bitu:
     if n_min_votes != float("inf"):
         oracle_samples_1bit = int(
             np.ceil(n_min_votes * (m_single_run / p_find_e1))
@@ -293,7 +290,6 @@ def render():
         "sa určí väčšinovým hlasovaním naprieč behmi."
     )
 
-    # CSS štýl pre čistý biely border okolo rámčeka a zarovnanie ikony (?) na 1. riadok
     st.markdown(
         """
         <style>
@@ -333,7 +329,6 @@ def render():
         r1_c1, r1_c2, r1_c3 = st.columns(3)
         r2_c1, r2_c2, r2_c3 = st.columns(3)
 
-    # 1. stĺpec: a (1. riadok) a b (2. riadok)
     with r1_c1:
         a = st.number_input(
             "Počet blokov (a)  \n\u00A0",
@@ -363,7 +358,6 @@ def render():
 
     rec_m = int(a * (2 ** b))
 
-    # 2. stĺpec: M (1. riadok) a seed (2. riadok)
     with r1_c2:
         m_samples = st.number_input(
             f"Vzorky na 1 beh (M)  \n:gray[Odporúčané minimum na beh: **M = {rec_m}**]",
@@ -390,7 +384,6 @@ def render():
             help="Počiatočná hodnota generátora pseudonáhodných čísel.",
         )
 
-    # 3. stĺpec: τ (1. riadok) a istota (2. riadok)
     with r1_c3:
         tau = st.slider(
             "Pravdepodobnosť chyby (τ)  \n\u00A0",
@@ -419,7 +412,6 @@ def render():
     theory = compute_bkw_theory(k, a, b, tau, theta)
     n_min_votes = theory["n_min_votes"]
 
-    # 4. stĺpec: Rámček s výsledkami teórie
     with right_col:
         if n_min_votes != float("inf"):
             with st.container(border=True):
@@ -515,7 +507,6 @@ def render():
         else 1.0
     )
 
-    # Reálne vygenerované vzorky v tejto simulácii:
     actual_samples_generated = n_runs * m_samples
 
     st.divider()

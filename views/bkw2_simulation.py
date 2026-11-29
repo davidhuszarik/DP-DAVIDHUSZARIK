@@ -14,21 +14,15 @@ def compute_bkw_star_theory(
     gamma = 0.5 * reduced_bias
     p_success_single = 0.5 + gamma
 
-    # Podľa Theorem 4 (Bogos, Tramer, Vaudenay 2016):
-    # n = 2^(b+1) * delta^(-2^a) * ln(b / theta) + (a - 1) * 2^b
     term_solve = (2 ** (b + 1)) * (delta ** (-(2**a))) * np.log(b / theta)
     term_discard = (a - 1) * (2**b)
     n_theor_bogos = int(np.ceil(term_solve + term_discard))
 
-    # Starší odhad podľa Levieil & Fouque 2006 (Theorem 1):
-    # n = 20 * ln(4k) * 2^b * delta^(-2^a) + (a - 1) * 2^b
     term_lf = 20.0 * np.log(4.0 * k) * (2**b) * (delta ** (-(2**a)))
     n_theor_lf = int(np.ceil(term_lf + term_discard))
 
-    # Počet vzoriek pre celý k-bitový kľúč (rekonštrukcia a = k/b blokov):
     n_theor_full_k = int(np.ceil(n_theor_bogos * (k / b)))
 
-    # Očakávaný počet vzoriek s váhou 1 na jeden bit:
     n_prime_expected = (
         max(0, n_theor_bogos - term_discard) / (2**b)
         if (n_theor_bogos > term_discard)
@@ -54,7 +48,6 @@ def execute_bkw_star_with_lineage(c_true, a, b, n_samples, eta, seed):
     np.random.seed(seed)
     k = a * b
 
-    # 1. Odber počiatočných vzoriek z orákula
     X_0 = np.random.randint(0, 2, size=(n_samples, k))
     e_0 = (np.random.rand(n_samples) < eta).astype(int)
     c_noisy_0 = (X_0 @ c_true + e_0) % 2
@@ -79,7 +72,6 @@ def execute_bkw_star_with_lineage(c_true, a, b, n_samples, eta, seed):
     e_curr = e_0.copy()
     lineage_curr = lineage_0
 
-    # 2. Redukčná fáza (eliminácia a - 1 blokov pomocou pivotov)
     for step in range(1, a):
         target_block = a - step
         start_col = target_block * b
@@ -104,7 +96,6 @@ def execute_bkw_star_with_lineage(c_true, a, b, n_samples, eta, seed):
                 }
             )
 
-            # Prvý vektor je reprezentant (pivot), sčíta sa s ostatnými a zahodí sa
             if len(indices) >= 2:
                 pivot_idx = indices[0]
                 pivots_discarded += 1
@@ -157,7 +148,6 @@ def execute_bkw_star_with_lineage(c_true, a, b, n_samples, eta, seed):
             }
         )
 
-    # 3. Riešiaca fáza (Väčšinové hlasovanie pre celý prvý blok s dĺžkou b)
     bit_results = []
     recovered_block = []
     target_matches_map = {}
@@ -186,7 +176,7 @@ def execute_bkw_star_with_lineage(c_true, a, b, n_samples, eta, seed):
             votes_0 = 0
             votes_1 = 0
             errors_in_sample = 0
-            guessed_bit = -1  # Nedostatok vzoriek
+            guessed_bit = -1
             is_correct = False
 
         recovered_block.append(guessed_bit)
@@ -222,7 +212,7 @@ def render():
         "sa paralelne vyhodnotí celý b-bitový blok pomocou väčšinového hlasovania."
     )
 
-    # CSS štýl pre čistý biely border okolo rámčeka a zarovnanie ikony (?) na 1. riadok
+
     st.markdown(
         """
         <style>
@@ -232,6 +222,46 @@ def render():
             background-color: transparent !important;
             padding: 10px !important;
         }
+        
+        div[data-testid="stElementContainer"]:has(.error-metric-marker),
+        div.element-container:has(.error-metric-marker) {
+            display: none !important;
+        }
+        div[data-testid="stColumn"]:has(.error-metric-marker) div[data-testid="stMetric"],
+        div[data-testid="column"]:has(.error-metric-marker) div[data-testid="stMetric"] {
+            border: 1.5px solid #ff4b4b !important;
+            border-radius: 10px !important;
+            background-color: rgba(255, 75, 75, 0.10) !important;
+            padding: 10px 14px !important;
+        }
+        div[data-testid="stColumn"]:has(.error-metric-marker) div[data-testid="stMetricDelta"],
+        div[data-testid="column"]:has(.error-metric-marker) div[data-testid="stMetricDelta"] {
+            color: #ff4b4b !important;
+            background-color: rgba(255, 75, 75, 0.18) !important;
+            border-radius: 6px !important;
+            width: fit-content !important;
+        }
+        div[data-testid="stColumn"]:has(.error-metric-marker) div[data-testid="stMetricDelta"] > div,
+        div[data-testid="column"]:has(.error-metric-marker) div[data-testid="stMetricDelta"] > div {
+            color: #ff4b4b !important;
+            font-weight: 600 !important;
+        }
+        div[data-testid="stMetricValue"],
+        div[data-testid="stMetricValue"] > div {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+            overflow-wrap: anywhere !important;
+            line-height: 1.2 !important;
+            font-size: clamp(1.15rem, 1.6vw, 1.85rem) !important;
+        }
+        div[data-testid="stMetricDelta"],
+        div[data-testid="stMetricDelta"] > div {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+        }
+        
         div[data-testid="stWidgetLabel"] {
             align-items: flex-start !important;
         }
@@ -246,10 +276,9 @@ def render():
         r1_c1, r1_c2, r1_c3 = st.columns(3)
         r2_c1, r2_c2, r2_c3 = st.columns(3)
 
-    # 1. stĺpec: a (1. riadok) a b (2. riadok)
     with r1_c1:
         a = st.number_input(
-            "Počet blokov (a)  \n\u00A0",
+            "Počet blokov (a)",
             min_value=2,
             max_value=5,
             value=3,
@@ -268,7 +297,6 @@ def render():
 
     rec_loss = int((a - 1) * (2 ** b))
 
-    # 3. stĺpec: η (1. riadok) a θ (2. riadok) – vyhodnotíme pred n_samples kvôli výpočtu n_bogos
     with r1_c3:
         eta = st.slider(
             "Pravdepodobnosť chyby (η)  \n\u00A0",
@@ -284,7 +312,7 @@ def render():
         )
     with r2_c3:
         theta = st.selectbox(
-            "Tolerancia zlyhania bloku (θ)",
+            "Riziko zlyhania bloku (θ) (θ)",
             [0.10, 0.20, 0.333, 0.50, 0.05],
             index=2,
             help=(
@@ -297,11 +325,10 @@ def render():
     n_bogos = theory["n_theor_bogos"]
     n_lf = theory["n_theor_lf"]
 
-    # 2. stĺpec: n_samples (1. riadok) a seed (2. riadok)
     with r1_c2:
         n_input_default = min(max(n_bogos, 200), 50000)
         n_samples = st.number_input(
-            f"Počiatočné vzorky z orákula (n)  \n:gray[Minimálna strata pivotov: **{rec_loss} vzoriek**]",
+            f"Počiatočné vzorky z orákula (n)",
             min_value=int(rec_loss + 50),
             max_value=200000,
             value=int(n_input_default),
@@ -325,7 +352,6 @@ def render():
             help="Počiatočná hodnota generátora pseudonáhodných čísel.",
         )
 
-    # 4. stĺpec: Rámček s výsledkami teórie
     with right_col:
         with st.container(border=True):
             st.metric(
@@ -340,13 +366,13 @@ def render():
             )
 
             st.caption(
-                f"Odhad Levieil & Fouque (2006): **{n_lf:,}** ({n_lf / n_bogos:.1f}× viac)"
+                "   "
             )
 
             detail_box = (
-                st.popover("ℹ️ Ako sa to vyrátalo?", use_container_width=True)
+                st.popover("Ako sa to vyrátalo?", use_container_width=True)
                 if hasattr(st, "popover")
-                else st.expander("ℹ️ Ako sa to vyrátalo?", expanded=False)
+                else st.expander("Ako sa to vyrátalo?", expanded=False)
             )
 
             with detail_box:
@@ -376,14 +402,12 @@ def render():
                         """
                 )
 
-    # Spustenie simulácie BKW*
     np.random.seed(seed)
     c_true = np.random.randint(0, 2, size=k)
     sim_result = execute_bkw_star_with_lineage(c_true, a, b, n_samples, eta, seed)
 
     st.divider()
 
-    # Prehľadové metriky
     m1, m2, m3, m4, m5 = st.columns(5)
     with m1:
         st.metric(
@@ -393,14 +417,12 @@ def render():
             help="Náhodný tajný kľúč s vygenerovaný orákulom.",
         )
     with m2:
+        is_ok = sim_result["block_correct"]
         st.metric(
             "Odhadnutý 1. blok",
             f"{sim_result['recovered_block']}",
-            (
-                "Celý blok správne"
-                if sim_result["block_correct"]
-                else "Chyba v bloku"
-            ),
+            "Celý blok správne" if is_ok else "Chyba v bloku",
+            delta_color="normal" if is_ok else "inverse",
             help="Výsledok paralelného väčšinového hlasovania pre všetkých b bitov prvého bloku.",
         )
     with m3:
@@ -421,7 +443,6 @@ def render():
             help="Celkový počet vzoriek s Hammingovou váhou 1, ktoré reálne hlasovali o bitoch kľúča.",
         )
     with m5:
-        # Empirická horná hranica chyby Hoeffdinga pre blok
         min_samples_per_bit = min(
             r["Počet vzoriek (váha 1)"] for r in sim_result["bit_results"]
         )
@@ -431,7 +452,7 @@ def render():
             else 1.0
         )
         st.metric(
-            "Horná hranica chyby",
+            "Hoeffdingov odhad chyby",
             f"{empirical_error_bound:.4e}",
             f"Cieľová θ = {theta:.3f}",
             help="Pravdepodobnosť zlyhania aspoň jedného bitu v bloku podľa Hoeffdingovej nerovnosti a union bound.",
@@ -466,7 +487,6 @@ def render():
     df_bits = pd.DataFrame(sim_result["bit_results"])
     st.dataframe(df_bits, use_container_width=True, hide_index=True)
 
-    # Graf hlasov pre jednotlivé bity
     fig_votes = go.Figure()
     bit_names = [r["Bit pozícia"] for r in sim_result["bit_results"]]
     v0_list = [
@@ -574,7 +594,6 @@ def render():
             use_container_width=True,
         )
 
-    # Zobrazenie pôvodu (lineage) pre nájdené vektory s váhou 1
     if selected_step == max_step:
         st.markdown("##### Pôvod vzoriek s váhou 1 v počiatočnej množine")
         chosen_bit_idx = st.selectbox(

@@ -132,7 +132,7 @@ with st.sidebar:
         <div class="sidebar-brand">
             <div>
                 <div class="brand-title">🔐 learnBKW</div>
-                <div class="brand-tag">v2.0 • Dávid Huszárik</div>
+                <div class="brand-tag">v3.0 • Dávid Huszárik</div>
             </div>
         </div>
         <div class="menu-label">Navigácia modulov</div>
@@ -150,8 +150,8 @@ with st.sidebar:
     st.markdown(
         """
         <div class="sidebar-footer">
-            💡 <b>Tip pre výučbu:</b><br>
-            Odporúčame prejsť moduly postupne.
+            💡 <b>Tip:</b><br>
+            Témy sú zoradené od základov až po pokročilé vylepšenia, preto je najlepšie prechádzať ich v uvedenom poradí.
         </div>
         """,
         unsafe_allow_html=True,
