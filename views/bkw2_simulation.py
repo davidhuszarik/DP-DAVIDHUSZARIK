@@ -348,7 +348,7 @@ def render():
             "Seed simulácie",
             min_value=1,
             max_value=99999,
-            value=42,
+            value=40,
             help="Počiatočná hodnota generátora pseudonáhodných čísel.",
         )
 
