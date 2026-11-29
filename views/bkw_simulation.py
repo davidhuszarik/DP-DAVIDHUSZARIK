@@ -286,25 +286,57 @@ def run_large_scale_simulation(a, b, m_samples, tau, n_runs, base_seed):
 def render():
     st.header("2. Pôvodný BKW algoritmus")
 
-    # CSS štýl pre čistý biely border okolo rámčeka
+    st.caption(
+        "Interaktívna simulácia pôvodného algoritmu BKW podľa Bluma, Kalaiho a Wassermana (2000). "
+        "Na rozdiel od vylepšenia BKW* sa vzorky medzi behmi nerecyklujú – každý nezávislý beh "
+        "odoberie od orákula novú sadu M vzoriek, redukciou nájde vektor e₁ a výsledný prvý bit kľúča s₁ "
+        "sa určí väčšinovým hlasovaním naprieč behmi."
+    )
+
+    # CSS štýl pre čistý biely border okolo rámčeka a zarovnanie ikony (?) na 1. riadok
     st.markdown(
         """
         <style>
+        div[data-testid="stMetricValue"],
+        div[data-testid="stMetricValue"] > div {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+            overflow-wrap: anywhere !important;
+            line-height: 1.2 !important;
+            font-size: clamp(1.15rem, 1.6vw, 1.85rem) !important;
+        }
+        div[data-testid="stMetricDelta"],
+        div[data-testid="stMetricDelta"] > div {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+        }
+        
         div[data-testid="stVerticalBlockBorderWrapper"] {
             border: 1.5px solid #ffffff !important;
             border-radius: 10px !important;
             background-color: transparent !important;
             padding: 10px !important;
         }
+        div[data-testid="stWidgetLabel"] {
+            align-items: flex-start !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
-    col_c1, col_c2, col_c3, col_c4 = st.columns(4)
-    with col_c1:
+    left_col, right_col = st.columns([3, 1])
+
+    with left_col:
+        r1_c1, r1_c2, r1_c3 = st.columns(3)
+        r2_c1, r2_c2, r2_c3 = st.columns(3)
+
+    # 1. stĺpec: a (1. riadok) a b (2. riadok)
+    with r1_c1:
         a = st.number_input(
-            "Počet blokov (a)",
+            "Počet blokov (a)  \n\u00A0",
             min_value=2,
             max_value=5,
             value=3,
@@ -314,6 +346,7 @@ def render():
                 "akumuluje šum: konečná rovnica je súčtom w = 2^(a-1) pôvodných rovníc."
             ),
         )
+    with r2_c1:
         b = st.number_input(
             "Šírka bloku (b)",
             min_value=1,
@@ -329,50 +362,38 @@ def render():
         st.caption(f"Dimenzia kľúča: **k = {k} bitov**")
 
     rec_m = int(a * (2 ** b))
-    with col_c2:
+
+    # 2. stĺpec: M (1. riadok) a seed (2. riadok)
+    with r1_c2:
         m_samples = st.number_input(
-            "Vzorky na 1 beh (M)",
+            f"Vzorky na 1 beh (M)  \n:gray[Odporúčané minimum na beh: **M = {rec_m}**]",
             min_value=rec_m,
             max_value=2000,
             value=max(rec_m * 4, 60),
             help=(
                 f"Počet počiatočných LPN vzoriek (v_i, c_i) v jednom behu (veľkosť 0-vzorky). "
-                f"Podľa Lemmy 4 je teoretické minimum na prežitie eliminácie M = a · 2^b = {rec_m}. "
-                "Vyššia hodnota zabezpečí, že v každom kroku nájdeme dostatok dvojíc na elimináciu."
+                "Vyššia hodnota zabezpečí, že v každom kroku nájdeme dostatok dvojíc na elimináciu.\n\n"
+                f"**Odvodenie minima M = a · 2^b = {rec_m} (BKW Lemma 4):**\n"
+                f"1. **Triedy ekvivalencie (2^b):** Každý blok má šírku b = {b} bitov, čo je najviac 2^{b} = {2 ** b} možných vzorov.\n"
+                f"2. **Strata reprezentantov v kroku:** Z každej neprázdnej triedy sa 1 reprezentant odčíta od ostatných a zahodí, čím v kroku stratíme najviac 2^b = {2 ** b} vzoriek.\n"
+                f"3. **Eliminácia (a - 1) blokov:** Za a - 1 = {a - 1} krokov stratíme najviac ({a - 1}) · {2 ** b} = {(a - 1) * (2 ** b)} vzoriek.\n"
+                f"4. **Zostávajúce vzorky pre e₁:** Aby v podpriestore V_(a-1) zostalo aspoň 2^b = {2 ** b} vektorov na nájdenie e₁, musí platiť: "
+                f"M - ({a - 1}) · {2 ** b} ≥ {2 ** b} ⇒ M ≥ {a} · {2 ** b} = {rec_m} vzoriek."
             ),
         )
-        st.caption(f"Odporúčané minimum na beh: **$M = {rec_m}$**")
-
-        m_detail_box = (
-            st.popover("Ako sa to vyrátalo?", use_container_width=True)
-            if hasattr(st, "popover")
-            else st.expander("Ako sa to vyrátalo?", expanded=False)
+    with r2_c2:
+        seed = st.number_input(
+            "Seed simulácie",
+            min_value=1,
+            max_value=9999,
+            value=42,
+            help="Počiatočná hodnota generátora pseudonáhodných čísel.",
         )
 
-        with m_detail_box:
-            st.markdown(
-                f"""
-                **Odvodenie minima $M = a \\cdot 2^b$ (BKW Lemma 4):**
-
-                1. **Triedy ekvivalencie ($2^b$):**
-                   Každý blok má šírku $b = {b}$ bitov, čo predstavuje najviac $2^{{{b}}} = {2**b}$ možných vzorov (tried).
-
-                2. **Strata reprezentantov v každom kroku:**
-                   Z každej neprázdnej triedy sa vyberie 1 reprezentant na odčítanie od ostatných a zahodí sa, čím v každom kroku eliminácie stratíme najviac $2^b = {2**b}$ vzoriek.
-
-                3. **Eliminácia $a - 1$ blokov:**
-                   Eliminujeme postupne $a - 1 = {a - 1}$ blokov. Celková strata vzoriek počas eliminácie je najviac:
-                   $$(a - 1) \\cdot 2^b = {a - 1} \\cdot {2**b} = {(a - 1) * (2**b)}\\text{{ vzoriek}}$$
-
-                4. **Zostávajúce vzorky pre cieľ $e_1$:**
-                   Aby v podpriestore $V_{{a-1}}$ zostalo aspoň $2^b = {2**b}$ vektorov na úspešné nájdenie bázového vektora $e_1$, počiatočná veľkosť $M$ musí spĺňať:
-                   $$M - (a - 1) \\cdot 2^b \\ge 2^b \\implies M \\ge a \\cdot 2^b = {a} \\cdot {2**b} = \\mathbf{{{rec_m}\\text{{ vzoriek}}}}$$
-                """
-            )
-
-    with col_c3:
+    # 3. stĺpec: τ (1. riadok) a istota (2. riadok)
+    with r1_c3:
         tau = st.slider(
-            "Chybovosť šumu (τ)",
+            "Pravdepodobnosť chyby (τ)  \n\u00A0",
             min_value=0.01,
             max_value=0.45,
             value=0.10,
@@ -383,8 +404,9 @@ def render():
                 "Pri τ = 0,5 je výstup čisto náhodný a neobsahuje žiadnu informáciu o kľúči s."
             ),
         )
+    with r2_c3:
         desired_confidence = st.selectbox(
-            "Požadovaná istota (1 - θ)",
+            "Spoľahlivosť odhadu (1 - θ)",
             [0.95, 0.99, 0.999],
             index=0,
             help=(
@@ -397,15 +419,8 @@ def render():
     theory = compute_bkw_theory(k, a, b, tau, theta)
     n_min_votes = theory["n_min_votes"]
 
-    with col_c4:
-        seed = st.number_input(
-            "Základný seed generátora",
-            min_value=1,
-            max_value=9999,
-            value=42,
-            help="Počiatočná hodnota generátora pseudonáhodných čísel.",
-        )
-
+    # 4. stĺpec: Rámček s výsledkami teórie
+    with right_col:
         if n_min_votes != float("inf"):
             with st.container(border=True):
                 st.metric(
@@ -444,28 +459,28 @@ def render():
                 with detail_box:
                     st.markdown(
                         f"""
-                        **Prečo pôvodný BKW spotrebuje toľko vzoriek z orákula?**
+                            **Prečo pôvodný BKW spotrebuje toľko vzoriek z orákula?**
 
-                        1. **Požiadavka na nezávislosť:**
-                           Pôvodný BKW (2000) vyžaduje, aby každý beh bežal na **úplne nových, čerstvých vzorkách** z orákula. Žiadne rovnice sa medzi hlasmi nerecyklujú.
+                            1. **Požiadavka na nezávislosť:**
+                               Pôvodný BKW (2000) vyžaduje, aby každý beh bežal na **úplne nových, čerstvých vzorkách** z orákula. Žiadne rovnice sa medzi hlasmi nerecyklujú.
 
-                        2. **Vzorky na 1 platný hlas ($e_1$):**
-                           Jeden minimálny beh spotrebuje $M = a \\cdot 2^b = {theory['m_single_run']}$ vzoriek.
-                           Pravdepodobnosť, že v podpriestore $V_{{a-1}}$ vznikne hľadaný vektor $e_1$, je $1 - 1/e \\approx 63{{,}}2\\,\\%$.
-                           Na získanie jedného hlasu teda v priemere potrebujeme:
-                           $$\\frac{{a \\cdot 2^b}}{{1 - 1/e}} = \\frac{{{theory['m_single_run']}}}{{0{{,}}632}} \\approx \\mathbf{{{int(np.ceil(theory['m_single_run'] / theory['p_find_e1']))}\\text{{ vzoriek/hlas}}}}$$
+                            2. **Vzorky na 1 platný hlas ($e_1$):**
+                               Jeden minimálny beh spotrebuje $M = a \\cdot 2^b = {theory['m_single_run']}$ vzoriek.
+                               Pravdepodobnosť, že v podpriestore $V_{{a-1}}$ vznikne hľadaný vektor $e_1$, je $1 - 1/e \\approx 63{{,}}2\\,\\%$.
+                               Na získanie jedného hlasu teda v priemere potrebujeme:
+                               $$\\frac{{a \\cdot 2^b}}{{1 - 1/e}} = \\frac{{{theory['m_single_run']}}}{{0{{,}}632}} \\approx \\mathbf{{{int(np.ceil(theory['m_single_run'] / theory['p_find_e1']))}\\text{{ vzoriek/hlas}}}}$$
 
-                        3. **Celkový počet vzoriek na 1 bit:**
-                           $$n_{{\\text{{oracle}}}} = N_{{\\min}} \\cdot \\frac{{a \\cdot 2^b}}{{1 - 1/e}} = {n_min_votes} \\cdot {int(np.ceil(theory['m_single_run'] / theory['p_find_e1']))} = \\mathbf{{{theory['oracle_samples_1bit']:,}\\text{{ vzoriek}}}}$$
+                            3. **Celkový počet vzoriek na 1 bit:**
+                               $$n_{{\\text{{oracle}}}} = N_{{\\min}} \\cdot \\frac{{a \\cdot 2^b}}{{1 - 1/e}} = {n_min_votes} \\cdot {int(np.ceil(theory['m_single_run'] / theory['p_find_e1']))} = \\mathbf{{{theory['oracle_samples_1bit']:,}\\text{{ vzoriek}}}}$$
 
-                        4. **Orientačne pre celý kľúč ($k = {k}$ bitov):**
-                           $$k \\cdot n_{{\\text{{oracle}}}} = {k} \\cdot {theory['oracle_samples_1bit']:,} = \\mathbf{{{theory['oracle_samples_full_k']:,}\\text{{ vzoriek}}}}$$
-                        """
+                            4. **Orientačne pre celý kľúč ($k = {k}$ bitov):**
+                               $$k \\cdot n_{{\\text{{oracle}}}} = {k} \\cdot {theory['oracle_samples_1bit']:,} = \\mathbf{{{theory['oracle_samples_full_k']:,}\\text{{ vzoriek}}}}$$
+                            """
                     )
         else:
-            st.warning("⚠️ Príliš nízky bias (δ' ≈ 0).")
+            st.warning("Príliš nízky bias (δ' ≈ 0).")
 
-    st.markdown("#### Rozsah simulácie väčšinového hlasovania")
+    st.markdown("#### Počet behov pre väčšinové hlasovanie")
     default_runs = (
         min(n_min_votes, 300)
         if (n_min_votes != float("inf") and n_min_votes > 0)
@@ -514,7 +529,7 @@ def render():
         )
     with m2:
         st.metric(
-            "Výsledok väčšiny (ŝ₁)",
+            "Odhadnutý 1. bit (ŝ₁)",
             f"{winner}" if winner != -1 else "Remíza",
             "Správne odhalený" if is_winner_correct else "Chyba",
             help="Hodnota prvého bitu s₁, ktorá získala väčšinu hlasov z úspešných behov.",
@@ -523,26 +538,26 @@ def render():
         st.metric(
             "Pomer hlasov [0 : 1]",
             f"{votes_0_total} : {votes_1_total}",
-            f"Z {total_valid} platných hlasov",
+            f"Z {total_valid} hlasov",
             help="Rozdelenie hlasov medzi hodnoty 0 a 1 v úspešných behoch.",
         )
     with m4:
         st.metric(
-            "Vzorky v simulácii",
+            "Počet vzorky v simulácii",
             f"{actual_samples_generated:,}",
             f"{n_runs} behov × {m_samples}",
             help="Skutočný celkový počet rovníc vygenerovaných v tejto interaktívnej simulácii.",
         )
     with m5:
         st.metric(
-            "Horná hranica chyby",
+            "Hoeffdingov odhad chyby",
             f"{hoeffding_error_bound:.4e}",
             f"Cieľová θ = {theta:.3f}",
             help="Hoeffdingov horný odhad pravdepodobnosti zlyhania väčšinového hlasovania po získaní platných hlasov.",
         )
 
     with st.expander(
-        "Teoretický rozbor a vzorce (kliknite pre zobrazenie)",
+        "Teória a použité vzorce (kliknite pre zobrazenie)",
         expanded=False,
     ):
         st.markdown(
@@ -569,6 +584,7 @@ def render():
 
     g_col1, g_col2 = st.columns(2)
     with g_col1:
+        st.markdown("##### Vývoj počtu hlasov v čase")
         fig_votes = go.Figure()
         fig_votes.add_trace(
             go.Scatter(
@@ -587,15 +603,23 @@ def render():
             )
         )
         fig_votes.update_layout(
-            title="Vývoj počtu hlasov v čase",
             xaxis_title="Číslo behu",
             yaxis_title="Celkový počet hlasov",
-            height=320,
-            margin=dict(l=20, r=20, t=35, b=20),
+            height=300,
+            margin=dict(l=20, r=20, t=15, b=20),
         )
         st.plotly_chart(fig_votes, use_container_width=True)
 
     with g_col2:
+        st.markdown(
+            f"##### Podiel hlasov pre správny bit (s₁ = {true_s1})",
+            help=(
+                "**Význam čiar v grafe:**\n"
+                "- **Zelená plná čiara:** Priebežný empirický podiel správnych hlasov (pre bit s₁) zo všetkých doterajších platných behov.\n"
+                f"- **Modrá bodkovaná čiara ({theory['p_success_single'] * 100:.1f} %):** Teoretická pravdepodobnosť úspechu jedného hlasu podľa Piling-up lemmy: (1 + δ') / 2. Zelená krivka sa k nej s rastúcim počtom behov približuje.\n"
+                "- **Červená čiarkovaná čiara (50 %):** Hranica náhodného tipovania. Aby väčšinové hlasovanie fungovalo, zelená čiara sa musí držať nad touto hranicou."
+            ),
+        )
         fig_ratio = go.Figure()
         fig_ratio.add_trace(
             go.Scatter(
@@ -618,34 +642,43 @@ def render():
             annotation_text=f"Teoretická hodnota ({theory['p_success_single'] * 100:.1f} %)",
         )
         fig_ratio.update_layout(
-            title=f"Podiel hlasov pre správny bit (s₁ = {true_s1})",
             xaxis_title="Číslo behu",
             yaxis_title="Podiel hlasov",
             yaxis_range=[0, 1],
-            height=320,
-            margin=dict(l=20, r=20, t=35, b=20),
+            height=300,
+            margin=dict(l=20, r=20, t=15, b=20),
         )
         st.plotly_chart(fig_ratio, use_container_width=True)
-
     df_summary = pd.DataFrame(runs_summary)
-    with st.expander(
-        f"Tabuľka výsledkov všetkých {n_runs} behov (kliknite pre zobrazenie)"
-    ):
+    with st.expander(f"Tabuľka výsledkov všetkých {n_runs} behov"):
+        df_display = df_summary[
+            [
+                "run_idx",
+                "found",
+                "matches_count",
+                "vote",
+                "err",
+                "is_correct",
+                "cum_0",
+                "cum_1",
+            ]
+        ].rename(
+            columns={
+                "run_idx": "Beh #",
+                "found": "Nájdené e₁",
+                "matches_count": "Počet e₁",
+                "vote": "Hlas (c')",
+                "err": "Chyba (d')",
+                "is_correct": "Správny hlas",
+                "cum_0": "Hlasy 0 (spolu)",
+                "cum_1": "Hlasy 1 (spolu)",
+            }
+        )
         st.dataframe(
-            df_summary[
-                [
-                    "run_idx",
-                    "found",
-                    "matches_count",
-                    "vote",
-                    "err",
-                    "is_correct",
-                    "cum_0",
-                    "cum_1",
-                ]
-            ],
+            df_display,
             height=250,
             use_container_width=True,
+            hide_index=True,
         )
 
     st.divider()
@@ -669,7 +702,7 @@ def render():
 
     c_run1, c_run2, c_run3, c_run4 = st.columns(4)
     with c_run1:
-        st.info(f"**Zobrazený beh #{selected_run_idx}**")
+        st.info(f"**Zobrazený: beh #{selected_run_idx}**")
     with c_run2:
         st.metric(
             "Nájdený cieľový vektor e₁",
@@ -798,7 +831,19 @@ def render():
         )
 
     if selected_step == max_steps_in_run and chosen_run_data["found"]:
-        st.markdown(f"##### Pôvod vektora e₁ v behu #{selected_run_idx}")
+        st.markdown(
+            f"##### Zloženie vektora e₁ z pôvodných rovníc (beh #{selected_run_idx})",
+            help=(
+                "Táto tabuľka spätne ukazuje, ktoré pôvodné LPN rovnice z kroku 0 sa počas eliminácie "
+                "sčítali (operáciou XOR) do výsledného vektora e₁ = (1, 0, ..., 0).\n\n"
+                "**Ako čítať tabuľku:**\n"
+                "- **v₁ až vₖ:** Ak sčítaš všetky riadky po stĺpcoch cez XOR, všetky bity okrem prvého sa vynulujú a vznikne e₁.\n"
+                "- **Výstup (c):** XOR súčet tohto stĺpca dáva výsledný hlas c' pre prvý bit kľúča s₁.\n"
+                "- **Pôvodná chyba (d):** Ak je v stĺpci párny počet jednotiek, chyby sa navzájom vyrušia (d' = 0) a hlas je správny. "
+                "Pri nepárnom počte chyba zostane (d' = 1).\n\n"
+                "*(Ak sa niektorá vzorka v zozname opakuje, ide o spoločný pivot použitý vo viacerých krokoch – párny počet výskytov sa v XOR-e sám vyruší.)*"
+            ),
+        )
         first_match_idx = chosen_run_data["matches_indices"][0]
         src_row_ids = step_data["lineage"][first_match_idx]
 
@@ -822,7 +867,7 @@ def render():
             else ""
         )
         st.success(
-            f"Tento vektor $e_1$ vznikol stromom sčítania **{len(src_row_ids)} pôvodných rovníc** "
+            f"Tento vektor $e_1$ vznikol postupným XOR sčítaním **{len(src_row_ids)} pôvodných rovníc** "
             f"($w = 2^{{a-1}} = {2 ** (a - 1)}$){cancel_note}. "
             f"Výsledná chyba po sčítaní: $\\bigoplus d_i = {sum(orig_d) % 2}$."
         )

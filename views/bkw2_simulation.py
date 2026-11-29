@@ -222,7 +222,7 @@ def render():
         "sa paralelne vyhodnotí celý b-bitový blok pomocou väčšinového hlasovania."
     )
 
-    # CSS štýl pre čistý biely border okolo rámčeka
+    # CSS štýl pre čistý biely border okolo rámčeka a zarovnanie ikony (?) na 1. riadok
     st.markdown(
         """
         <style>
@@ -232,21 +232,30 @@ def render():
             background-color: transparent !important;
             padding: 10px !important;
         }
+        div[data-testid="stWidgetLabel"] {
+            align-items: flex-start !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
-    col1, col2, col3, col4 = st.columns(4)
+    left_col, right_col = st.columns([3, 1])
 
-    with col1:
+    with left_col:
+        r1_c1, r1_c2, r1_c3 = st.columns(3)
+        r2_c1, r2_c2, r2_c3 = st.columns(3)
+
+    # 1. stĺpec: a (1. riadok) a b (2. riadok)
+    with r1_c1:
         a = st.number_input(
-            "Počet blokov (a)",
+            "Počet blokov (a)  \n\u00A0",
             min_value=2,
             max_value=5,
             value=3,
             help="Počet blokov kľúča. Redukcia eliminuje stĺpce v a - 1 krokoch.",
         )
+    with r2_c1:
         b = st.number_input(
             "Šírka bloku (b)",
             min_value=1,
@@ -257,11 +266,12 @@ def render():
         k = int(a * b)
         st.caption(f"Celková dĺžka kľúča: **k = {k} bitov**")
 
-    rec_loss = int((a - 1) * (2**b))
+    rec_loss = int((a - 1) * (2 ** b))
 
-    with col2:
+    # 3. stĺpec: η (1. riadok) a θ (2. riadok) – vyhodnotíme pred n_samples kvôli výpočtu n_bogos
+    with r1_c3:
         eta = st.slider(
-            "Chybovosť šumu (η)",
+            "Pravdepodobnosť chyby (η)  \n\u00A0",
             min_value=0.01,
             max_value=0.45,
             value=0.10,
@@ -272,6 +282,7 @@ def render():
                 "Pri η = 0.5 je šum úplne náhodný a kľúč sa nedá zistiť žiadnym algoritmom."
             ),
         )
+    with r2_c3:
         theta = st.selectbox(
             "Tolerancia zlyhania bloku (θ)",
             [0.10, 0.20, 0.333, 0.50, 0.05],
@@ -286,56 +297,36 @@ def render():
     n_bogos = theory["n_theor_bogos"]
     n_lf = theory["n_theor_lf"]
 
-    with col3:
+    # 2. stĺpec: n_samples (1. riadok) a seed (2. riadok)
+    with r1_c2:
         n_input_default = min(max(n_bogos, 200), 50000)
         n_samples = st.number_input(
-            "Počiatočné vzorky z orákula (n)",
+            f"Počiatočné vzorky z orákula (n)  \n:gray[Minimálna strata pivotov: **{rec_loss} vzoriek**]",
             min_value=int(rec_loss + 50),
             max_value=200000,
             value=int(n_input_default),
             step=100,
             help=(
                 "Počet počiatočných LPN rovníc zozbieraných od orákula na začiatku. "
-                "BKW* ich spracuje naraz v jedinom behu a recykluje ich."
+                "BKW* ich spracuje naraz v jedinom behu a recykluje ich.\n\n"
+                f"**Ako vzniká strata pivotov ({rec_loss} vzoriek):**\n"
+                f"1. **Priehradkový princíp (2^b):** Každý blok má šírku b = {b} bitov, čo je 2^{b} = {2 ** b} tried ekvivalencie.\n"
+                f"2. **Strata 1 pivota na triedu:** V každej neprázdnej triede sa 1 pivot sčíta s ostatnými a zahodí (v kroku najviac 2^b = {2 ** b} vzoriek).\n"
+                f"3. **Celková strata za (a - 1) krokov:** Eliminujeme a - 1 = {a - 1} blokov, teda najviac ({a - 1}) · {2 ** b} = {rec_loss} vzoriek.\n\n"
+                "Všetky ostatné vzorky redukciou prejdú a na konci priamo hlasujú o bitoch tajomstva."
             ),
         )
-        st.caption(f"Minimálna strata pivotov v redukcii: **${rec_loss}$ vzoriek**")
-
-        # Edukatívne vysvetlenie straty pivotov
-        loss_box = (
-            st.popover("ℹ️ Ako vzniká strata pivotov?", use_container_width=True)
-            if hasattr(st, "popover")
-            else st.expander("ℹ️ Ako vzniká strata pivotov?", expanded=False)
-        )
-
-        with loss_box:
-            st.markdown(
-                f"""
-                **Odvodenie straty pivotov v BKW*:**
-
-                1. **Priehradkový princíp ($2^b$):**
-                   Každý blok má šírku $b = {b}$ bitov, čo predstavuje $2^{{{b}}} = {2**b}$ možných kombinácií (tried ekvivalencie).
-
-                2. **Strata 1 pivota na triedu v každom kroku:**
-                   V každej neprázdnej triede sa vyberie 1 reprezentatívny vektor (pivot), sčíta sa s ostatnými a zahodí sa. V každom redukčnom kroku tak stratíme najviac $2^b = {2**b}$ vzoriek.
-
-                3. **Celková strata za $a - 1$ krokov:**
-                   Eliminujeme postupne $a - 1 = {a - 1}$ blokov. Celkový počet zahodených pivotov je:
-                   $$(a - 1) \\cdot 2^b = {a - 1} \\cdot {2**b} = \\mathbf{{{rec_loss}\\text{{ vzoriek}}}}$$
-
-                *Všetky ostatné vzorky redukciou prejdú a na konci priamo hlasujú o bitoch tajomstva.*
-                """
-            )
-
-    with col4:
+    with r2_c2:
         seed = st.number_input(
-            "Základný seed generátora",
+            "Seed simulácie",
             min_value=1,
             max_value=99999,
             value=42,
             help="Počiatočná hodnota generátora pseudonáhodných čísel.",
         )
 
+    # 4. stĺpec: Rámček s výsledkami teórie
+    with right_col:
         with st.container(border=True):
             st.metric(
                 label="Potrebné vzorky z orákula ($n$)",
@@ -361,28 +352,28 @@ def render():
             with detail_box:
                 st.markdown(
                     f"""
-                    **Postup výpočtu $n = {n_bogos:,}$ vzoriek (Theorem 4):**
+                        **Postup výpočtu $n = {n_bogos:,}$ vzoriek (Theorem 4):**
 
-                    1. **Akumulácia šumu v redukcii:**
-                       Každá vzorka po $a - 1 = {a - 1}$ krokoch vznikne sčítaním $w = 2^{{a-1}} = 2^{{{a - 1}}} = {theory['accumulated_eqs']}$ pôvodných rovníc.
+                        1. **Akumulácia šumu v redukcii:**
+                           Každá vzorka po $a - 1 = {a - 1}$ krokoch vznikne sčítaním $w = 2^{{a-1}} = 2^{{{a - 1}}} = {theory['accumulated_eqs']}$ pôvodných rovníc.
 
-                    2. **Konečný bias (Piling-up Lemma):**
-                       Počiatočný bias $\\delta = 1 - 2\\eta = {theory['delta']:.2f}$ klesne na:
-                       $$\\delta' = \\delta^{{2^{{a-1}}}} = ({theory['delta']:.2f})^{{{theory['accumulated_eqs']}}} = \\mathbf{{{theory['reduced_bias']:.4e}}}$$
-                       *(Jedna vzorka trafí správny bit s pravdepodobnosťou len **{theory['p_success_single'] * 100:.2f} %**)*.
+                        2. **Konečný bias (Piling-up Lemma):**
+                           Počiatočný bias $\\delta = 1 - 2\\eta = {theory['delta']:.2f}$ klesne na:
+                           $$\\delta' = \\delta^{{2^{{a-1}}}} = ({theory['delta']:.2f})^{{{theory['accumulated_eqs']}}} = \\mathbf{{{theory['reduced_bias']:.4e}}}$$
+                           *(Jedna vzorka trafí správny bit s pravdepodobnosťou len **{theory['p_success_single'] * 100:.2f} %**)*.
 
-                    3. **Hoeffdingova nerovnosť a Union Bound:**
-                       Pre 1 bit je potrebných $n' = 2(\\delta')^{{-2}} \\ln(b/\\theta)$ vzoriek s váhou 1. Keďže takýto tvar má v priemere len $1 / 2^b$ vzoriek, na riešenie treba:
-                       $$n_{{\\text{{solve}}}} = 2^{{b+1}} \\delta^{{-2^a}} \\ln\\left(\\frac{{b}}{{\\theta}}\\right) \\approx \\mathbf{{{int(theory['term_solve']):,}\\text{{ vzoriek}}}}$$
+                        3. **Hoeffdingova nerovnosť a Union Bound:**
+                           Pre 1 bit je potrebných $n' = 2(\\delta')^{{-2}} \\ln(b/\\theta)$ vzoriek s váhou 1. Keďže takýto tvar má v priemere len $1 / 2^b$ vzoriek, na riešenie treba:
+                           $$n_{{\\text{{solve}}}} = 2^{{b+1}} \\delta^{{-2^a}} \\ln\\left(\\frac{{b}}{{\\theta}}\\right) \\approx \\mathbf{{{int(theory['term_solve']):,}\\text{{ vzoriek}}}}$$
 
-                    4. **Započítanie straty pivotov počas redukcie:**
-                       K tomu pripočítame vzorky zahodené počas eliminácie:
-                       $$n = n_{{\\text{{solve}}}} + (a - 1)2^b = {int(theory['term_solve']):,} + {int(theory['term_discard'])} = \\mathbf{{{n_bogos:,}\\text{{ vzoriek}}}}$$
+                        4. **Započítanie straty pivotov počas redukcie:**
+                           K tomu pripočítame vzorky zahodené počas eliminácie:
+                           $$n = n_{{\\text{{solve}}}} + (a - 1)2^b = {int(theory['term_solve']):,} + {int(theory['term_discard'])} = \\mathbf{{{n_bogos:,}\\text{{ vzoriek}}}}$$
 
-                    5. **Celý kľúč ($k = {k}$ bitov):**
-                       Pri postupnom riešení všetkých $a = k/b = {int(k/b)}$ blokov je celková teoretická spotreba:
-                       $$a \\cdot n \\approx \\mathbf{{{theory['n_theor_full_k']:,}\\text{{ vzoriek}}}}$$
-                    """
+                        5. **Celý kľúč ($k = {k}$ bitov):**
+                           Pri postupnom riešení všetkých $a = k/b = {int(k / b)}$ blokov je celková teoretická spotreba:
+                           $$a \\cdot n \\approx \\mathbf{{{theory['n_theor_full_k']:,}\\text{{ vzoriek}}}}$$
+                        """
                 )
 
     # Spustenie simulácie BKW*
