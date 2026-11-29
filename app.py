@@ -1,6 +1,6 @@
 import streamlit as st
 
-from views import bkw_simulation, lpn_intro, bkw2_simulation
+from views import bkw_simulation, lpn_intro, bkw2_simulation, comparer
 
 st.set_page_config(
     page_title="learnBKW | LPN & BKW Educational App",
@@ -123,6 +123,7 @@ menu_options = [
     "1. LPN problém",
     "2. BKW algoritmus",
     "3. BKW* algoritmus",
+    "4. Compare algorithms"
 ]
 
 with st.sidebar:
@@ -165,4 +166,4 @@ elif selected_index == 1:
 elif selected_index == 2:
     bkw2_simulation.render()
 elif selected_index == 3:
-    crypto_impact.render()
+    comparer.render()
