@@ -595,9 +595,9 @@ def render():
         )
 
     if selected_step == max_step:
-        st.markdown("##### Pôvod vzoriek s váhou 1 v počiatočnej množine")
+        st.markdown("##### Z ktorých rovníc vznikli hlasy pre jednotlivé bity")
         chosen_bit_idx = st.selectbox(
-            "Vyberte bit na analýzu rodokmeňa jeho vzoriek:",
+            "Vyberte bit na zobrazenie pôvodných rovníc:",
             options=list(range(b)),
             format_func=lambda idx: f"Bit s_{idx + 1} ({len(sim_result['target_matches_map'][idx])} nájdených vzoriek)",
         )
