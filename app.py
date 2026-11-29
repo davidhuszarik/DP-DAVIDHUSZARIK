@@ -1,6 +1,6 @@
 import streamlit as st
 
-from views import bkw_simulation, lpn_intro, bkw2_simulation, comparer
+from views import bkw_simulation, lpn_intro, bkw2_simulation, comparer, bkw_lf1_simulation
 
 st.set_page_config(
     page_title="learnBKW | LPN & BKW Educational App",
@@ -126,6 +126,7 @@ intro_options = [
 algo_options = [
     "1. BKW algoritmus",
     "2. BKW* algoritmus",
+    "3. BKW LF1 algoritmus"
 ]
 
 cmp_options = [
@@ -227,5 +228,7 @@ elif active == algo_options[0]:
     bkw_simulation.render()
 elif active == algo_options[1]:
     bkw2_simulation.render()
+elif active == algo_options[2]:
+    bkw_lf1_simulation.render()
 elif active == cmp_options[0]:
     comparer.render()
