@@ -308,7 +308,7 @@ def render():
             overflow: visible !important;
             text-overflow: unset !important;
         }
-        
+
         div[data-testid="stVerticalBlockBorderWrapper"] {
             border: 1.5px solid #ffffff !important;
             border-radius: 10px !important;
@@ -548,8 +548,8 @@ def render():
         )
 
     with st.expander(
-        "Teória a použité vzorce (kliknite pre zobrazenie)",
-        expanded=False,
+            "Teória a použité vzorce (kliknite pre zobrazenie)",
+            expanded=False,
     ):
         st.markdown(
             f"""
@@ -573,13 +573,19 @@ def render():
 
     st.subheader(f"1. Priebeh väčšinového hlasovania (N = {n_runs} behov)")
 
+    x_votes = list(range(0, n_runs + 1))
+    y_votes_0 = [0] + cum_0
+    y_votes_1 = [0] + cum_1
+    x_runs = list(range(1, n_runs + 1))
+
     g_col1, g_col2 = st.columns(2)
     with g_col1:
         st.markdown("##### Vývoj počtu hlasov v čase")
         fig_votes = go.Figure()
         fig_votes.add_trace(
             go.Scatter(
-                y=cum_0,
+                x=x_votes,
+                y=y_votes_0,
                 mode="lines",
                 name="Hlasy pre 0",
                 line=dict(color="#1f77b4", width=2),
@@ -587,7 +593,8 @@ def render():
         )
         fig_votes.add_trace(
             go.Scatter(
-                y=cum_1,
+                x=x_votes,
+                y=y_votes_1,
                 mode="lines",
                 name="Hlasy pre 1",
                 line=dict(color="#ff7f0e", width=2),
@@ -614,6 +621,7 @@ def render():
         fig_ratio = go.Figure()
         fig_ratio.add_trace(
             go.Scatter(
+                x=x_runs,
                 y=cum_ratio,
                 mode="lines",
                 name="Úspešnosť správneho bitu",
