@@ -312,7 +312,7 @@ def render():
         )
     with r2_c3:
         theta = st.selectbox(
-            "Riziko zlyhania bloku (θ) (θ)",
+            "Tolerancia omylu (θ)",
             [0.10, 0.20, 0.333, 0.50, 0.05],
             index=2,
             help=(
