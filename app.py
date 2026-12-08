@@ -164,7 +164,7 @@ with st.sidebar:
         <div class="sidebar-brand">
             <div>
                 <div class="brand-title">🔐 learnBKW</div>
-                <div class="brand-tag">v3.0 • Dávid Huszárik</div>
+                <div class="brand-tag">v4.0 • Dávid Huszárik</div>
             </div>
         </div>
         <div class="menu-label">Základy</div>
