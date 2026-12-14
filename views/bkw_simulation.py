@@ -280,6 +280,60 @@ def run_large_scale_simulation(a, b, m_samples, tau, n_runs, base_seed):
     return s_true, runs_summary, cum_votes_0, cum_votes_1, cum_ratio_true
 
 
+def create_matrix_figure(matrix, c_vec, disp_rows, a, b, plot_height):
+    k = matrix.shape[1]
+    combined = np.column_stack([matrix[:disp_rows, :], c_vec[:disp_rows]])
+
+    fig_mat = px.imshow(
+        combined,
+        zmin=0,
+        zmax=1,
+        color_continuous_scale=[[0, "#ffffff"], [1, "#1f77b4"]],
+        labels=dict(x="Stĺpec (bit / c)", y="Riadok (vzorka)", color="Bit"),
+    )
+
+    step_tick = max(2, int(np.ceil(k / 4)))
+    tick_vals = [i for i in range(0, k, step_tick) if k - i >= 2] + [k]
+    tick_text = [str(i) for i in tick_vals[:-1]] + ["c"]
+
+    fig_mat.update_layout(
+        coloraxis_showscale=False,
+        height=plot_height,
+        margin=dict(l=10, r=10, t=20, b=10),
+    )
+    fig_mat.update_xaxes(
+        tickmode="array",
+        tickvals=tick_vals,
+        ticktext=tick_text,
+        range=[-0.55, k + 0.6],
+    )
+    fig_mat.update_yaxes(
+        range=[disp_rows - 0.45, -0.55],
+    )
+
+    # Červené čiarkované čiary oddeľujúce bloky matice A
+    for blk in range(1, a):
+        fig_mat.add_vline(
+            x=blk * b - 0.5,
+            line_width=2,
+            line_dash="dash",
+            line_color="red",
+        )
+
+    # Zvýraznený farebný border okolo stĺpca vektora c
+    fig_mat.add_shape(
+        type="rect",
+        x0=k - 0.5,
+        x1=k + 0.5,
+        y0=-0.5,
+        y1=disp_rows - 0.5,
+        line=dict(color="#2ecc71", width=3),
+        fillcolor="rgba(0,0,0,0)",
+    )
+
+    return fig_mat
+
+
 def render():
     st.header("2. Pôvodný BKW algoritmus")
 
@@ -548,8 +602,8 @@ def render():
         )
 
     with st.expander(
-            "Teória a použité vzorce (kliknite pre zobrazenie)",
-            expanded=False,
+        "Teória a použité vzorce (kliknite pre zobrazenie)",
+        expanded=False,
     ):
         st.markdown(
             f"""
@@ -648,6 +702,7 @@ def render():
             margin=dict(l=20, r=20, t=15, b=20),
         )
         st.plotly_chart(fig_ratio, use_container_width=True)
+
     df_summary = pd.DataFrame(runs_summary)
     with st.expander(f"Tabuľka výsledkov všetkých {n_runs} behov"):
         df_display = df_summary[
@@ -749,6 +804,7 @@ def render():
 
     step_data = run_history[selected_step]
     A_step = step_data["A"]
+    c_step = step_data["c"]
 
     st.markdown(
         f"**Aktuálny stav:** `{step_data['sample_type']}` | Počet zostávajúcich riadkov: **{len(A_step)}**"
@@ -756,55 +812,117 @@ def render():
 
     col_mat, col_cls = st.columns([3, 2])
     with col_mat:
-        total_rows = len(A_step)
+        total_rows_curr = len(A_step)
+        has_prev = selected_step > 0
+        A_prev = run_history[selected_step - 1]["A"] if has_prev else None
+        c_prev = run_history[selected_step - 1]["c"] if has_prev else None
+        total_rows_prev = len(A_prev) if has_prev else 0
+        max_rows_slider = (
+            max(total_rows_curr, total_rows_prev) if has_prev else total_rows_curr
+        )
 
-        if total_rows == 0:
+        if total_rows_curr == 0:
             st.warning("V tomto kroku nezostali žiadne vektory.")
         else:
-            if total_rows > 1:
+            if max_rows_slider > 1:
                 slider_key = f"disp_rows_s{selected_step}_r{selected_run_idx}"
                 if slider_key in st.session_state:
-                    if st.session_state[slider_key] > total_rows:
-                        st.session_state[slider_key] = total_rows
+                    if st.session_state[slider_key] > max_rows_slider:
+                        st.session_state[slider_key] = max_rows_slider
                     elif st.session_state[slider_key] < 1:
                         st.session_state[slider_key] = 1
 
                 disp_rows = st.slider(
                     "Počet zobrazených riadkov matice A:",
                     min_value=1,
-                    max_value=total_rows,
-                    value=min(total_rows, 35),
+                    max_value=max_rows_slider,
+                    value=min(max_rows_slider, 35),
                     step=1,
                     key=slider_key,
                 )
             else:
                 disp_rows = 1
 
-            st.markdown(
-                f"##### Matica vzoriek A v kroku {selected_step} (zobrazených {disp_rows} z {total_rows} riadkov)"
-            )
-
-            plot_height = max(320, min(800, 50 + disp_rows * 14))
-
-            fig_mat = px.imshow(
-                A_step[:disp_rows, :],
-                color_continuous_scale=[[0, "#ffffff"], [1, "#1f77b4"]],
-                labels=dict(x="Stĺpec (bit)", y="Riadok (vzorka)", color="Bit"),
-            )
-            fig_mat.update_layout(
-                coloraxis_showscale=False,
-                height=plot_height,
-                margin=dict(l=10, r=10, t=20, b=10),
-            )
-
-            for blk in range(1, a):
-                fig_mat.add_vline(
-                    x=blk * b - 0.5,
-                    line_width=2,
-                    line_dash="dash",
-                    line_color="red",
+            if not has_prev:
+                disp_curr = min(disp_rows, total_rows_curr)
+                plot_height = max(320, min(800, 50 + disp_curr * 14))
+                st.markdown(
+                    f"##### Matica vzoriek A a vektor c v kroku {selected_step} (zobrazených {disp_curr} z {total_rows_curr} riadkov)"
                 )
-            st.plotly_chart(fig_mat, use_container_width=True)
+                fig_curr = create_matrix_figure(
+                    A_step, c_step, disp_curr, a, b, plot_height
+                )
+                st.plotly_chart(
+                    fig_curr,
+                    use_container_width=True,
+                    key=f"mat_only_s{selected_step}_r{selected_run_idx}",
+                )
+            else:
+                disp_prev = min(disp_rows, total_rows_prev)
+                disp_curr = min(disp_rows, total_rows_curr)
+                plot_height = max(
+                    320, min(800, 50 + max(disp_prev, disp_curr) * 14)
+                )
+
+                m_col1, m_col2 = st.columns(2)
+                with m_col1:
+                    st.markdown(
+                        f"###### Predošlá matica (krok {selected_step - 1})  \n"
+                        f":gray[Zobrazených {disp_prev} z {total_rows_prev} riadkov]"
+                    )
+                    fig_prev = create_matrix_figure(
+                        A_prev, c_prev, disp_prev, a, b, plot_height
+                    )
+                    st.plotly_chart(
+                        fig_prev,
+                        use_container_width=True,
+                        key=f"mat_prev_s{selected_step}_r{selected_run_idx}",
+                    )
+
+                with m_col2:
+                    st.markdown(
+                        f"###### Aktuálna matica (krok {selected_step})  \n"
+                        f":gray[Zobrazených {disp_curr} z {total_rows_curr} riadkov]"
+                    )
+                    fig_curr = create_matrix_figure(
+                        A_step, c_step, disp_curr, a, b, plot_height
+                    )
+                    st.plotly_chart(
+                        fig_curr,
+                        use_container_width=True,
+                        key=f"mat_curr_s{selected_step}_r{selected_run_idx}",
+                    )
+
+            st.caption(
+                "Legenda: červené čiarkované čiary = hranice blokov matice A | "
+                "zelený rámik (`c`) = stĺpec výstupného vektora c (biela = 0, modrá = 1)"
+            )
+
+            if selected_step == max_steps_in_run:
+                if chosen_run_data["found"]:
+                    first_match_idx = chosen_run_data["matches_indices"][0]
+                    vote_val = chosen_run_data["vote"]
+                    is_ok = vote_val == true_s1
+                    status_txt = (
+                        "správny hlas"
+                        if is_ok
+                        else "chybný hlas (kvôli šumu d' = 1)"
+                    )
+                    visibility_note = (
+                        f" *(Pre zobrazenie tohto riadku v matici nastav posuvník aspoň na {first_match_idx + 1}.)*"
+                        if first_match_idx >= disp_curr
+                        else ""
+                    )
+                    st.info(
+                        f"**Odovzdaný hlas v tomto behu:** z prvého nájdeného vektora $e_1$ "
+                        f"(riadok **#{first_match_idx}**) sme v stĺpci `c` dostali hlas "
+                        f"**$c' = {vote_val}$** (skutočný bit $s_1 = {true_s1}$ → {status_txt})."
+                        f"{visibility_note}"
+                    )
+                else:
+                    st.warning(
+                        "**Odovzdaný hlas v tomto behu:** žiadny – v poslednom kroku nevznikol žiadny vektor $e_1$."
+                    )
 
     with col_cls:
         st.markdown(f"##### Triedy ekvivalencie v kroku {selected_step}")
